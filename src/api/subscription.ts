@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { renewalOperationId } from '../utils/renewalOperation';
 import apiClient from './client';
 import { getYandexCid } from '../utils/yandexCid';
@@ -127,13 +128,25 @@ export const subscriptionApi = {
     subscription_id: number,
     adminUserId?: number,
   ): Promise<PayHotRecurringInfo> => {
-    const { data } = await apiClient.get(
-      adminUserId
-        ? `/cabinet/admin/users/${adminUserId}/subscriptions/${subscription_id}/payhot-recurring`
-        : '/cabinet/subscription/payhot-recurrent',
-      { params: { subscription_id } },
-    );
-    return data;
+    try {
+      const { data } = await apiClient.get(
+        adminUserId
+          ? `/cabinet/admin/users/${adminUserId}/subscriptions/${subscription_id}/payhot-recurring`
+          : '/cabinet/subscription/payhot-recurrent',
+        { params: { subscription_id } },
+      );
+      return data;
+    } catch (error) {
+      // Older backends omit the HOT Pay status route entirely.
+      if (
+        isAxiosError<{ detail?: string }>(error) &&
+        error.response?.status === 404 &&
+        error.response.data?.detail === 'Not Found'
+      ) {
+        return { status: 'none', enabled: false };
+      }
+      throw error;
+    }
   },
   cancelPayHotRecurring: async (
     subscription_id: number,

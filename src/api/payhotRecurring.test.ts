@@ -35,3 +35,23 @@ it.each([undefined, 8])('reads and cancels the exact target for admin=%s', async
     params: { subscription_id: 42 },
   });
 });
+
+it('reports HOT Pay unavailable when the backend has no status route', async () => {
+  api.get.mockRejectedValueOnce({
+    isAxiosError: true,
+    response: { status: 404, data: { detail: 'Not Found' } },
+  });
+  await expect(subscriptionApi.getPayHotRecurring(42)).resolves.toEqual({
+    status: 'none',
+    enabled: false,
+  });
+});
+it.each([
+  [404, 'Subscription not found'],
+  [401, 'Unauthorized'],
+  [500, 'Internal Server Error'],
+])('preserves actual HOT Pay errors (%s %s)', async (status, detail) => {
+  const error = { isAxiosError: true, response: { status, data: { detail } } };
+  api.get.mockRejectedValueOnce(error);
+  await expect(subscriptionApi.getPayHotRecurring(42)).rejects.toBe(error);
+});
